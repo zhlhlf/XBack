@@ -96,7 +96,7 @@ jobs:
           VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           CODE=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
           mkdir -p dist
-          OUT="dist/xiaomo-toolkit-${VER}-arm64.apk"
+          OUT="dist/XBack-${VER}-arm64.apk"
           cp "$APK" "$OUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
@@ -107,7 +107,7 @@ jobs:
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: xiaomo-toolkit-${{ steps.apk.outputs.version }}-arm64
+          name: XBack-${{ steps.apk.outputs.version }}-arm64
           path: dist/*.apk
 
       - name: 发布 Release
