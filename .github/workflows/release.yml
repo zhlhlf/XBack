@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 安装 JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -63,7 +63,7 @@ jobs:
           PY
 
       - name: 编译 release APK
-        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process assembleRelease
+        run: bash ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process assembleRelease
 
       - name: 校验签名并整理产物
         id: apk
