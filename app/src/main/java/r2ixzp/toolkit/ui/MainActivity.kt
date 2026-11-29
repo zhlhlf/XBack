@@ -298,7 +298,7 @@ class MainActivity : AppCompatActivity() {
         menu.add(0, 11, 0, "管理应用备份")
         menu.add(0, 7, 0, "设置")
         menu.add(0, 12, 0, "新手教程")
-        menu.add(0, 13, 0, "谢谢支持")
+        menu.add(0, 13, 0, "作者信息")
         menu.add(0, 9, 0, "关于")
         menu.add(0, 8, 0, "错误日志")
         menu.add(0, 1, 0, "排序").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
