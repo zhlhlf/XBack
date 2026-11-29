@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -61,6 +62,10 @@ class SupportActivity : AppCompatActivity() {
         info.addView(row("问题反馈", "Issues / Discussions", "https://github.com/zhlhlf/XBack/issues", dp, pad(10)))
         root.addView(info)
 
+        // 打赏：二维码取自 zhlhlf/text 的 zwzz.jpg（左微信 / 右支付宝）
+        root.addView(donateCard("微信", R.drawable.donate_wechat, "长按保存后微信「扫一扫」", lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 16), dp))
+        root.addView(donateCard("支付宝", R.drawable.donate_alipay, "支付宝「扫一扫」即可", lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 16), dp))
+
         // 说明
         val note = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -74,6 +79,40 @@ class SupportActivity : AppCompatActivity() {
             setLineSpacing(pad(4).toFloat(), 1f)
         })
         root.addView(note, lp(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, 16))
+    }
+
+    private fun donateCard(title: String, imgRes: Int, tip: String, params: LinearLayout.LayoutParams, dp: Float): LinearLayout {
+        fun pad(v: Int) = (v * dp).toInt()
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = ContextCompat.getDrawable(this@SupportActivity, R.drawable.bg_support_card)
+            setPadding(pad(16), pad(16), pad(16), pad(16))
+            layoutParams = params
+        }
+        c.addView(TextView(this).apply {
+            text = title
+            textSize = 18f
+            setTextColor(0xFF8A2F2F.toInt())
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        c.addView(ImageView(this).apply {
+            setImageResource(imgRes)
+            adjustViewBounds = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                pad(220)
+            ).apply { topMargin = pad(12) }
+        })
+        c.addView(TextView(this).apply {
+            text = tip
+            textSize = 13f
+            setTextColor(0xFF777777.toInt())
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = pad(10) })
+        return c
     }
 
     private fun card(params: LinearLayout.LayoutParams, dp: Float): LinearLayout {
