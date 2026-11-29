@@ -43,21 +43,11 @@ class AboutActivity : AppCompatActivity() {
             setPadding(0, 40, 0, 20)
             textSize = 15f
         }
-        val log = TextView(this).apply {
-            text = try {
-                assets.open("change_log.txt").bufferedReader().readText()
-            } catch (t: Throwable) {
-                ""
-            }
-            textSize = 13f
-            setTextColor(0xFF666666.toInt())
-        }
         root.addView(icon, LinearLayout.LayoutParams(220, 220))
         root.addView(name)
         root.addView(ver)
         root.addView(envVer)
         root.addView(desc)
-        root.addView(log)
         val scroll = ScrollView(this)
         scroll.addView(root)
         setContentView(scroll)

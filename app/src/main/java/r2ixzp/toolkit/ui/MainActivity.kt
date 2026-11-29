@@ -296,7 +296,6 @@ class MainActivity : AppCompatActivity() {
         menu.add(0, 4, 0, "重新加载")
         menu.add(0, 10, 0, "新建应用备份")
         menu.add(0, 11, 0, "管理应用备份")
-        menu.add(0, 6, 0, "运行命令")
         menu.add(0, 7, 0, "设置")
         menu.add(0, 12, 0, "新手教程")
         menu.add(0, 13, 0, "谢谢支持")
@@ -332,7 +331,6 @@ class MainActivity : AppCompatActivity() {
                 resortOnly()
             }
             4 -> loadApps()
-            6 -> startActivity(Intent(this, RunCmdActivity::class.java))
             7 -> startActivity(Intent(this, SettingsActivity::class.java))
             8 -> startActivity(Intent(this, LogsActivity::class.java))
             9 -> startActivity(Intent(this, AboutActivity::class.java))

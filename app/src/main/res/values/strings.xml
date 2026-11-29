@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">小莫备份工具</string>
+    <string name="AppName">XBack</string>
     <string name="loading">加载中，请稍等~</string>
     <string name="no_root_permission">没有root权限？！！</string>
     <string name="backup">备份</string>
@@ -16,8 +16,7 @@
     <string name="finish">完成</string>
     <string name="failed">失败</string>
     <string name="success">成功</string>
-    <string name="app_description">"备份应用数据需要Root权限\n请确保您使用的 萌新小莫 没被恶意修改\n否则可能会对您的设备财产安全造成威胁\n\n是否继续使用？\n**确定立即请求Root权限**"</string>
-    <string name="about_app">"↓ 简单的应用介绍。主要功能是备份 ↓ \n- 永久免费、0广告、不限速😋 \n- 快速、压缩率高。还有其他格式 \n- 支持备份应用apk、数据。 \n- 支持备份其他用户的应用(多开) \n- 支持备份到SD卡、OTG(U盘) \n* 应用兼容：最低安卓8以及最新的所有安卓版本"</string>
+    <string name="app_description">"备份应用数据需要Root权限\n请确保您使用的 XBack 没被恶意修改\n否则可能会对您的设备财产安全造成威胁\n\n是否继续使用？\n**确定立即请求Root权限**"</string>
+    <string name="about_app">"XBack · 需要 Root 的应用备份工具\n\n备份的四个分区各是什么：\n- apk：应用本体（含 Split 分包），恢复时直接装回\n- user：应用私有数据 /data/user/0/包名，账号、登录状态、存档、设置都在这\n- data：外部数据 Android/data/包名，缓存、模型、下载的资源\n- media：Android/media/包名，图片、音频等媒体文件\n\n可以只勾其中几项，也可以全选。备份按应用分目录存放，支持压缩格式，可备份到 SD 卡或 U 盘。\n\n最低支持 Android 8。"</string>
     <string name="sponsor">赞助开发</string>
-    <string name="change_log">更新日志</string>
 </resources>

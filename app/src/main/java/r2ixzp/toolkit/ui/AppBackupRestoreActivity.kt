@@ -179,7 +179,7 @@ class AppBackupRestoreActivity : AppCompatActivity() {
     private fun backupSelf() {
         try {
             val src = applicationInfo.sourceDir
-            val dst = "${BackupManager.backupHome()}/萌新小莫.apk"
+            val dst = "${BackupManager.backupHome()}/XBack.apk"
             Root.su("cp -f ${Root.esc(src)} ${Root.esc(dst)}")
             appendLine("已备份自身到 $dst")
         } catch (t: Throwable) {

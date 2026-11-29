@@ -20,7 +20,6 @@
         <activity android:name=".ui.AppInfoActivity" android:label="@string/app_info" />
         <activity android:name=".ui.AppBackupRestoreActivity" />
         <activity android:name=".ui.AppSelectActivity" />
-        <activity android:name=".ui.RunCmdActivity" android:label="@string/run" />
         <activity android:name=".ui.SettingsActivity" android:label="@string/settings" />
         <activity android:name=".ui.LogsActivity" android:label="错误日志" />
         <activity android:name=".ui.AboutActivity" android:label="@string/about" />

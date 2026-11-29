@@ -1,43 +1,64 @@
-# 小莫备份工具
+# XBack
 
-一个免费、无广告的 Android 应用备份工具，支持备份和恢复应用的 APK 与数据（需 Root）。
+一个免费、无广告的 Android 应用备份工具（需 Root），用来把应用本体和它的数据完整打包、随时还原。
+
+## 备份的是哪些东西
+
+| 分区 | 内容 |
+| --- | --- |
+| `apk` | 应用本体，含 Split 分包，恢复时直接装回 |
+| `user` | 应用私有数据 `/data/user/0/<包名>`：账号、登录状态、存档、设置 |
+| `data` | 外部数据 `Android/data/<包名>`：缓存、模型、下载的资源 |
+| `media` | `Android/media/<包名>`：图片、音频等媒体文件 |
+
+四个分区可以单独勾选，也可以全选。有 SSAID 记录的应用会自动带上 SSAID，恢复时一并写回（`value` 与 `defaultValue`），重启系统界面后生效。
 
 ## 功能
 
-- 备份应用 APK、数据（apk / user / data / media 分区可选）
-- 自动备份/恢复 SSAID（有记录的应用会打标签）
-- 支持备份其他用户/多开空间下的应用
+- 备份 / 恢复 apk、user、data、media 任意组合
+- 自动备份 SSAID，界面上有标签提示
+- 支持其他用户 / 多开空间下的应用
 - 备份到 SD 卡、OTG（U 盘）
 - 备份记录自定义备注名
-- 局域网互传：同一 WiFi 下两台手机直接互传备份，无需数据线
 - 应用列表搜索、排序、显示系统应用
-- 内置新手教程与常见问题提示
 - 最低支持 Android 8，兼容最新 Android 版本
 
 ## 使用说明
 
 1. 手机需已获取 Root 权限（Magisk / KernelSU 等）
-2. 首次启动按新手教程设置备份目录（注意选择 AppBackup 所在的那一层目录，不要选进 AppBackup 里面）
-3. 主页点击应用即可备份，长按备份记录可恢复或修改备注
-4. 恢复时请勿随意修改备份文件名，否则无法识别
+2. 首次启动按新手教程设置备份目录（选 `AppBackup` 所在的那一层，不要进到 `AppBackup` 里面）
+3. 主页点应用即可备份，进应用详情可查看每次备份、恢复或改备注
+4. 恢复时不要改备份文件名，否则无法识别
 
-备份数据保存在 `备份目录/AppBackup/包名/` 下，采用 tar + zstd 压缩。
+备份保存在 `备份目录/AppBackup/包名/`，采用 tar + zstd 压缩，`AppBackup.Info` 记录版本、备注和 SSAID。
 
 ## 编译
 
-需要 JDK 21、Android SDK 34、Gradle 8.10.2。
+需要 JDK 17、Android SDK 34、Gradle 8.10.2：
 
 ```bash
-gradle assembleRelease
+./gradlew assembleRelease
 ```
 
-产物位于 `app/build/outputs/apk/release/app-release.apk`（使用 debug 密钥签名，如需分发请自行配置正式签名）。
+签名从环境变量读取，缺省回退到工程自带的 `debug.keystore`：
+
+```bash
+KEYSTORE_FILE=/path/to/release.jks \
+KEYSTORE_PASSWORD=****** \
+KEY_ALIAS=youralias \
+KEY_PASSWORD=****** \
+./gradlew assembleRelease
+```
+
+## 发布
+
+仓库自带手动 workflow（`.github/workflows/release.yml`）：Actions → Release APK → Run workflow，可选填 versionName / versionCode / tag，构建、校验签名后自动发布 Release。签名密钥通过仓库 Secrets 注入（`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`）。
 
 ## 技术栈
 
 - Kotlin + AndroidX，minSdk 26 / targetSdk 34
 - Root 执行：[libsu](https://github.com/topjohnwu/libsu)
-- 备份归档：busybox / tar / zstd
+- 备份归档：busybox / tar / zstd（以 `lib*.so` 形式随 APK 分发）
 
 ## 开源协议
 
