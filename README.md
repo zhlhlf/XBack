@@ -60,6 +60,10 @@ KEY_PASSWORD=****** \
 - Root 执行：[libsu](https://github.com/topjohnwu/libsu)
 - 备份归档：busybox / tar / zstd（以 `lib*.so` 形式随 APK 分发）
 
+## 致谢
+
+感谢小莫，XBack 的备份脚本与数据备份内核来自他最初的作品。
+
 ## 开源协议
 
 本项目基于 [Apache License 2.0](LICENSE) 开源。
