@@ -16,12 +16,19 @@ android {
         versionName = "1.2.24"
     }
 
+    // 签名：CI 里由仓库 Secrets 注入（KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD），
+    // 本地没有这些环境变量时回退到工程自带的 debug.keystore
+    val ksFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() } ?: "../debug.keystore"
+    val ksPass = System.getenv("KEYSTORE_PASSWORD") ?: "android"
+    val ksAlias = System.getenv("KEY_ALIAS") ?: "androiddebugkey"
+    val ksKeyPass = System.getenv("KEY_PASSWORD") ?: "android"
+
     signingConfigs {
-        create("projectDebug") {
-            storeFile = file("../debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("releaseKey") {
+            storeFile = file(ksFile)
+            storePassword = ksPass
+            keyAlias = ksAlias
+            keyPassword = ksKeyPass
         }
     }
     buildTypes {
@@ -32,10 +39,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("projectDebug")
+            signingConfig = signingConfigs.getByName("releaseKey")
         }
         debug {
-            signingConfig = signingConfigs.getByName("projectDebug")
+            signingConfig = signingConfigs.getByName("releaseKey")
         }
     }
     packaging {
