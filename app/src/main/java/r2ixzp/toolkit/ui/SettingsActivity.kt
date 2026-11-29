@@ -20,7 +20,12 @@ class SettingsActivity : AppCompatActivity() {
         val scroll = ScrollView(this)
         scroll.addView(root)
         setContentView(scroll)
-        build()
+        try {
+            build()
+        } catch (t: Throwable) {
+            Logger.log("settings", t)
+            Toast.makeText(this, "设置页出错：" + (t.message ?: t.javaClass.simpleName), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun row(label: String, value: () -> String, onClick: () -> Unit) {

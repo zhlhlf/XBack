@@ -13,21 +13,45 @@
         android:layout_marginStart="14dp"
         android:text="管理" />
 
-    <TextView
-        android:id="@+id/name"
+    <LinearLayout
+        android:id="@+id/nameRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_toStartOf="@id/btnManage"
-        android:singleLine="true"
-        android:ellipsize="end"
-        style="@style/PrimaryText" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/name"
+            style="@style/PrimaryText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/tagSsaid"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_support_chip"
+            android:includeFontPadding="false"
+            android:layout_gravity="center_vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="1dp"
+            android:text="SSAID"
+            android:textColor="#C0392B"
+            android:textSize="9sp"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/sub"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_toStartOf="@id/btnManage"
-        android:layout_below="@id/name"
+        android:layout_below="@id/nameRow"
         android:singleLine="true"
         android:ellipsize="end"
         style="@style/SecondaryText" />

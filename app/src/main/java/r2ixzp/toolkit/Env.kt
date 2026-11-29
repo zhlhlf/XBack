@@ -3,68 +3,97 @@ package r2ixzp.toolkit
 import android.content.Context
 import android.os.Build
 import java.io.File
-import java.io.FileOutputStream
-import java.util.zip.ZipFile
 
+/**
+ * 运行环境：
+ * busybox / zstd 以 lib*.so 形式打进 APK 的 lib/<abi>/，
+ * 安装后就是 nativeLibraryDir 下的可执行文件，直接按路径调用，不再复制到 /data/local/tmp。
+ * 少数机型 root 域不允许执行 apk 目录时，自动回退到 /data/local/tmp/mxtoolkit。
+ */
 object Env {
-    const val BIN_DIR = "/data/local/tmp/mxtoolkit"
-    const val RC = "$BIN_DIR/rc.sh"
-    private const val ENV_VERSION = "4"
+    private const val ENV_VERSION = "14"
+    private const val MARK = "env_dir.txt"
 
-    private fun abi(): String {
-        val abis = Build.SUPPORTED_ABIS
-        return when {
-            abis.contains("arm64-v8a") -> "arm64-v8a"
-            abis.contains("armeabi-v7a") -> "armeabi-v7a"
-            abis.contains("x86_64") -> "x86_64"
-            else -> "x86"
+    @Volatile var binDir: String = "/data/local/tmp/mxtoolkit"
+    @Volatile var rcPath: String = "$binDir/rc.sh"
+
+    fun bb(): String = "$binDir/libbusybox.so"
+    fun zstd(): String = "$binDir/libzstd.so"
+
+    /** 每次执行备份/恢复前注入的环境：脚本变量 + source rc.sh */
+    fun envPrefix(): String =
+        "export MX_BB='${bb()}'; export MX_ZSTD='${zstd()}'; . '${rcPath}' >/dev/null 2>&1"
+
+    /** 进程启动时从 files/env_dir.txt 恢复上次选定的目录 */
+    fun init(ctx: Context) {
+        val f = File(ctx.filesDir, MARK)
+        if (!f.isFile) return
+        val p = f.readText().trim().split('|')
+        if (p.size >= 3 && p[0] == ENV_VERSION) {
+            binDir = p[1]
+            rcPath = p[2]
         }
     }
 
-    fun isReady(): Boolean {
+    fun isReady(ctx: Context): Boolean {
+        init(ctx)
         if (!Root.isRoot) return false
-        val v = Root.suString("cat $BIN_DIR/.ver 2>/dev/null").trim()
+        val v = Root.suString("cat '$binDir/.ver' 2>/dev/null").trim()
         return v == ENV_VERSION
     }
 
-    /** 解压二进制到应用目录，再用 root 部署到 /data/local/tmp */
     fun install(ctx: Context): Boolean {
         try {
-            val dir = File(ctx.filesDir, "bin").apply { mkdirs() }
-            val zipName = "${abi()}.zip"
-            val zipFile = File(dir, zipName)
-            ctx.assets.open("bin/$zipName").use { input ->
-                FileOutputStream(zipFile).use { it.write(input.readBytes()) }
+            if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                Logger.log("Env.install", "unsupported abi: ${Build.SUPPORTED_ABIS.joinToString()}")
+                return false
             }
-            ZipFile(zipFile).use { zip ->
-                for (e in zip.entries()) {
-                    val out = File(dir, e.name)
-                    zip.getInputStream(e).use { input ->
-                        FileOutputStream(out).use { it.write(input.readBytes()) }
-                    }
+            val libDir = ctx.applicationInfo.nativeLibraryDir
+            // rc.sh 放应用私有目录（root 可读），也不放 /data/local/tmp
+            val rc = File(ctx.filesDir, "bin/rc.sh")
+            rc.parentFile?.mkdirs()
+            ctx.assets.open("root_shrc.sh").use { rc.writeBytes(it.readBytes()) }
+
+            var dir = libDir
+            var log = selftest(dir, rc)
+            var ok = log.contains("Zstandard", true)
+            if (!ok) {
+                // 回退：root 域不能执行 apk 目录时，把两个二进制复制到 tmp
+                val tmp = "/data/local/tmp/mxtoolkit"
+                Root.su(
+                    "mkdir -p '$tmp'",
+                    "cp -f '$libDir/libbusybox.so' '$tmp/libbusybox.so'",
+                    "cp -f '$libDir/libzstd.so' '$tmp/libzstd.so'",
+                    "chmod 755 '$tmp/libbusybox.so' '$tmp/libzstd.so'"
+                )
+                val log2 = selftest(tmp, rc)
+                if (log2.contains("Zstandard", true)) {
+                    dir = tmp
+                    log = log2
+                    ok = true
                 }
             }
-            zipFile.delete()
-            val rc = File(dir, "rc.sh")
-            ctx.assets.open("root_shrc.sh").use { input ->
-                rc.writeBytes(input.readBytes())
+            if (!ok) {
+                Logger.log("Env.install", "selftest failed: $log")
+                return false
             }
 
-            val local = dir.absolutePath
-            Root.su(
-                "mkdir -p $BIN_DIR",
-                "cp -f $local/busybox $local/zstd $local/toolkit $local/rc.sh $BIN_DIR/",
-                "chmod 777 $BIN_DIR/busybox $BIN_DIR/zstd $BIN_DIR/toolkit",
-                "chmod 644 $BIN_DIR/rc.sh"
-            )
-            val test = Root.suString("$BIN_DIR/zstd --version 2>&1")
-            val ok = test.contains("Zstandard", ignoreCase = true)
-            if (!ok) Logger.log("Env.install", "selftest failed: $test")
-            if (ok) Root.su("echo $ENV_VERSION > $BIN_DIR/.ver")
-            return ok
+            binDir = dir
+            rcPath = rc.absolutePath
+            Root.su("echo $ENV_VERSION > '$dir/.ver'")
+            File(ctx.filesDir, MARK).writeText("$ENV_VERSION|$dir|${rc.absolutePath}")
+            return true
         } catch (e: Throwable) {
             Logger.log("Env.install", e)
             return false
         }
+    }
+
+    private fun selftest(dir: String, rc: File): String {
+        val cmd = "export MX_BB='$dir/libbusybox.so'; export MX_ZSTD='$dir/libzstd.so'; " +
+            ". '${rc.absolutePath}' >/dev/null 2>&1; echo R=\$?; " +
+            "'$dir/libbusybox.so' true 2>&1; echo M=\$?; " +
+            "'$dir/libzstd.so' --version 2>&1"
+        return Root.suString(cmd)
     }
 }

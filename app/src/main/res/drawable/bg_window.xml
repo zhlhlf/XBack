@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 柔和渐变底色，配合半透明卡片形成毛玻璃观感 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#F7F2FC"
+                android:centerColor="#F2F5FD"
+                android:endColor="#EAF4FB" />
+        </shape>
+    </item>
+</layer-list>

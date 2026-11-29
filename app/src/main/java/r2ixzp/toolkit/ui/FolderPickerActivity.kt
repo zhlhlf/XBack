@@ -108,7 +108,10 @@ class FolderPickerActivity : AppCompatActivity() {
         val p = currentPath()
         Thread {
             val dirs = try {
-                Root.su("find ${Root.esc(p)} -mindepth 1 -maxdepth 1 -type d 2>/dev/null")
+                // /sdcard 这类路径是指向 /storage/self/primary 的符号链接，先解析成真实路径再列目录
+                val real = Root.su("realpath ${Root.esc(p)} 2>/dev/null").firstOrNull()?.trim().orEmpty()
+                val target = if (real.startsWith("/")) real else p
+                Root.su("find ${Root.esc(target)} -mindepth 1 -maxdepth 1 -type d 2>/dev/null")
                     .map { it.trim().substringAfterLast('/') }
                     .filter { it.isNotEmpty() }
                     .sortedBy { it.lowercase() }

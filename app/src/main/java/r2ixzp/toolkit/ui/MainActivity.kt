@@ -1,5 +1,8 @@
 package r2ixzp.toolkit.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
@@ -21,6 +24,11 @@ class MainActivity : AppCompatActivity() {
     private var users: List<Pair<Int, String>> = listOf(0 to "机主")
     private var userId = 0
     @Volatile private var allApps: List<AppEntry> = emptyList()
+    // 单飞 + 短缓存：部分 ROM 批量接口只返回极少数包，需逐个补查近千次，
+    // 避免 onResume、菜单操作重复触发全量扫描
+    private val loading = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var lastLoadAt = 0L
+    private val loadCacheMs = 30_000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,10 +50,18 @@ class MainActivity : AppCompatActivity() {
         list.addItemDecoration(DividerItemDecoration(this, RecyclerView.VERTICAL))
         list.adapter = adapter
 
-        // 备份目录：长按修改
-        findViewById<View>(R.id.dirRow).setOnLongClickListener {
-            editBackupDir()
-            true
+        // 备份目录：点一下复制地址，长按修改
+        findViewById<View>(R.id.dirRow).apply {
+            setOnLongClickListener {
+                editBackupDir()
+                true
+            }
+            setOnClickListener {
+                val path = Prefs.backupHome
+                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                    .setPrimaryClip(ClipData.newPlainText("备份目录", path))
+                Toast.makeText(this@MainActivity, "备份目录已复制：$path", Toast.LENGTH_SHORT).show()
+            }
         }
         // 用户切换
         userText.setOnClickListener { pickUser() }
@@ -72,7 +88,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         backupDirPath.text = Prefs.backupHome
-        if (allApps.isNotEmpty()) loadApps()
+        if (allApps.isNotEmpty()) {
+            // 备份/恢复/删除过才强制重扫，其余情况走短缓存，避免每次返回首页都全量扫一遍
+            val dirty = BackupManager.dataDirty
+            BackupManager.dataDirty = false
+            loadApps(force = dirty)
+        }
     }
 
     /** 修改备份目录：打开文件夹选择页（与原版一致） */
@@ -115,7 +136,13 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun loadApps() {
+    private fun loadApps(force: Boolean = true) {
+        // 未强制刷新时，30 秒内复用上次结果
+        if (!force && allApps.isNotEmpty() &&
+            System.currentTimeMillis() - lastLoadAt < loadCacheMs
+        ) return
+        // 单飞：已在加载中就直接返回，避免并发重扫
+        if (!loading.compareAndSet(false, true)) return
         Thread {
             try {
                 val (pkgs, sys, frozen) = BackupManager.listPackages(userId, Prefs.displaySystemApp)
@@ -124,14 +151,22 @@ class MainActivity : AppCompatActivity() {
                 }
                 val countMap = HashMap<String, Int>()
                 for (b in backups) countMap[b.pkg] = b.cpIds.size
+                // 加载时检测系统 SSAID 表，有记录的应用在列表里打标签
+                val withSsaid = try { BackupManager.ssaidPackages(userId) } catch (t: Throwable) {
+                    Logger.log("ssaidPackages", t); emptySet()
+                }
                 val entries = pkgs.map { pkg ->
                     AppEntry(
                         pkg = pkg,
                         isSystem = pkg in sys,
                         isFrozen = pkg in frozen,
-                        backupCount = countMap[pkg] ?: 0
+                        backupCount = countMap[pkg] ?: 0,
+                        hasSsaid = pkg in withSsaid
                     )
                 }.toMutableList()
+                // 需要后台补齐图标的条目（应用已卸载时只能从备份包提取，较慢）：
+                // 记录 (条目, 用于提取图标的备份 cpId)
+                val pendingIcons = ArrayList<Pair<AppEntry, String>>()
                 if (userId == 0) {
                     BackupManager.enrichUser0(this, entries)
                     // 图标懒加载到内存（数量不大，直接全载）
@@ -141,31 +176,49 @@ class MainActivity : AppCompatActivity() {
                         if (e.backupCount > 0) BackupManager.saveIconCache(this, e.pkg, e.icon)
                     }
                 } else {
+                    // 非机主用户（双开/多开）：PackageManager 拿不到该用户的应用信息，
+                    // 名称/版本/图标优先取备份元数据，避免只显示包名
                     val def = getDrawable(android.R.drawable.sym_def_app_icon)
-                    for (e in entries) e.icon = def
+                    val meta = backups.associateBy { it.pkg }
+                    for (e in entries) {
+                        val b = meta[e.pkg]
+                        if (b != null) {
+                            if (b.name.isNotEmpty()) e.label = b.name
+                            e.versionName = b.versionName
+                            e.versionCode = b.versionCode.toLong()
+                            e.icon = BackupManager.loadIconCache(this, e.pkg) ?: def
+                            if (e.icon === def) pendingIcons.add(e to b.latestCpId)
+                        } else {
+                            e.icon = def
+                        }
+                    }
+                    // 备份里没有的应用，用机主包信息兜底（双开应用通常同版本）
+                    BackupManager.enrichFallback(this, entries)
+                    for (e in entries) {
+                        if (e.icon === def) e.icon = BackupManager.icon(this, e.pkg) ?: def
+                    }
                 }
                 // 已卸载但有备份的应用也显示在列表（用于恢复），图标用缓存
                 val installedSet = HashSet(pkgs)
                 val defIcon = getDrawable(android.R.drawable.sym_def_app_icon)
                 for (b in backups) {
                     if (b.pkg !in installedSet && b.cpIds.isNotEmpty()) {
-                        // 图标优先缓存，没有则从备份 apk 提取并写入缓存
-                        val icon = BackupManager.loadIconCache(this, b.pkg)
-                            ?: BackupManager.iconFromBackup(this, b.pkg, b.latestCpId)?.also {
-                                BackupManager.saveIconCache(this, b.pkg, it)
-                            } ?: defIcon
-                        entries.add(
-                            AppEntry(
-                                pkg = b.pkg,
-                                label = b.name.ifEmpty { b.pkg },
-                                versionName = b.versionName,
-                                versionCode = b.versionCode.toLong(),
-                                backupCount = b.cpIds.size,
-                                lastUpdate = b.backupTime,
-                                installed = false,
-                                icon = icon
-                            )
+                        // 图标优先缓存，缺失则先用默认图标占位；
+                        // 从备份 apk 提取图标很慢（root + 解压整个安装包），放到 backfillIcons 后台补齐
+                        val cached = BackupManager.loadIconCache(this, b.pkg)
+                        val e = AppEntry(
+                            pkg = b.pkg,
+                            label = b.name.ifEmpty { b.pkg },
+                            versionName = b.versionName,
+                            versionCode = b.versionCode.toLong(),
+                            backupCount = b.cpIds.size,
+                            lastUpdate = b.backupTime,
+                            installed = false,
+                            hasSsaid = b.cpSsaid.values.any { it },
+                            icon = cached ?: defIcon
                         )
+                        if (cached == null) pendingIcons.add(e to b.latestCpId)
+                        entries.add(e)
                     }
                 }
                 sort(entries)
@@ -173,13 +226,43 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     adapter.setData(entries, Prefs.displayTime)
                 }
+                lastLoadAt = System.currentTimeMillis()
+                // 列表已显示，再后台补齐缺失图标（多为已卸载但有备份的应用）
+                backfillIcons(pendingIcons)
             } catch (t: Throwable) {
                 Logger.log("loadApps", t)
                 runOnUiThread {
                     Toast.makeText(this, "加载失败：${t.message}", Toast.LENGTH_LONG).show()
                 }
+            } finally {
+                loading.set(false)
             }
         }.start()
+    }
+
+    /** 后台补齐首页缺失的图标（多为已卸载但有备份的应用），完成一个即刷新对应行，不阻塞列表加载 */
+    private fun backfillIcons(pending: List<Pair<AppEntry, String>>) {
+        for ((e, cpId) in pending) {
+            if (isFinishing || isDestroyed) return
+            try {
+                val icon = BackupManager.loadIconCache(this, e.pkg)
+                    ?: BackupManager.iconFromBackup(this, e.pkg, cpId)?.also {
+                        BackupManager.saveIconCache(this, e.pkg, it)
+                    } ?: continue
+                e.icon = icon
+                runOnUiThread { if (!isFinishing && !isDestroyed) adapter.notifyIconChanged(e.pkg) }
+            } catch (t: Throwable) {
+                Logger.log("backfillIcon:${e.pkg}", t)
+            }
+        }
+    }
+
+    /** 只按当前排序规则重排已有数据，不重新扫描应用列表 */
+    private fun resortOnly() {
+        val list = allApps.toMutableList()
+        sort(list)
+        allApps = list
+        adapter.setData(list, Prefs.displayTime)
     }
 
     private fun sort(list: MutableList<AppEntry>) {
@@ -234,18 +317,19 @@ class MainActivity : AppCompatActivity() {
                     .setSingleChoiceItems(names, Prefs.sortBy) { d, which ->
                         Prefs.sortBy = which
                         d.dismiss()
-                        loadApps()
+                        resortOnly()
                     }.show()
             }
             2 -> {
                 Prefs.displaySystemApp = !Prefs.displaySystemApp
                 item.isChecked = Prefs.displaySystemApp
-                loadApps()
+                // 应用集合变化，需要重扫
+                loadApps(force = true)
             }
             3 -> {
                 Prefs.reverseOrder = !Prefs.reverseOrder
                 item.isChecked = Prefs.reverseOrder
-                loadApps()
+                resortOnly()
             }
             4 -> loadApps()
             6 -> startActivity(Intent(this, RunCmdActivity::class.java))

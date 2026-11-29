@@ -59,9 +59,16 @@ class AppAdapter(
         selectionMode = false
     }
 
+    /** 后台补齐图标后按包名刷新对应行，避免整表重绑 */
+    fun notifyIconChanged(pkg: String) {
+        val pos = shown.indexOfFirst { it.pkg == pkg }
+        if (pos >= 0) notifyItemChanged(pos)
+    }
+
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val icon: ImageView = v.findViewById(R.id.icon)
         val name: TextView = v.findViewById(R.id.name)
+        val tagSsaid: TextView = v.findViewById(R.id.tagSsaid)
         val pkg: TextView = v.findViewById(R.id.pkg)
         val info: TextView = v.findViewById(R.id.info)
         val box: CheckBox = v.findViewById(R.id.box)
@@ -97,6 +104,7 @@ class AppAdapter(
         // 第三行：包名
         h.pkg.text = e.pkg
         h.icon.setImageDrawable(e.icon)
+        h.tagSsaid.visibility = if (e.hasSsaid) View.VISIBLE else View.GONE
         h.box.visibility = if (selectionMode) View.VISIBLE else View.GONE
         h.box.setOnCheckedChangeListener(null)
         h.box.isChecked = e.checked

@@ -72,7 +72,7 @@ class RunCmdActivity : AppCompatActivity() {
             out.append("# $cmd\n")
             btn.isEnabled = false
             Thread {
-                val env = "export PATH=${Env.BIN_DIR}:\$PATH"
+                val env = Env.envPrefix()
                 Root.suLines(listOf(env, cmd)) { line ->
                     runOnUiThread {
                         out.append(line + "\n")

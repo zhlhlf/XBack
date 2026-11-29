@@ -51,4 +51,9 @@ object Prefs {
     var tutorialShown: Boolean
         get() = sp.getBoolean("tutorial_shown", false)
         set(v) = sp.edit().putBoolean("tutorial_shown", v).apply()
+
+    /** 权限中心是否已处理过（授权完成或用户主动跳过） */
+    var permissionCenterDone: Boolean
+        get() = sp.getBoolean("permission_center_done", false)
+        set(v) = sp.edit().putBoolean("permission_center_done", v).apply()
 }

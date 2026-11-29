@@ -25,7 +25,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="备份目录(长按修改)"
+                android:text="备份目录(点一下复制地址，长按更换地址)"
                 style="@style/PrimaryText" />
 
             <LinearLayout

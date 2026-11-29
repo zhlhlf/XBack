@@ -15,7 +15,8 @@ data class AppEntry(
     var lastUpdate: Long = 0,
     var backupCount: Int = 0,
     var icon: Drawable? = null,
-    var checked: Boolean = false
+    var checked: Boolean = false,
+    var hasSsaid: Boolean = false
 ) {
     val displayLabel: String get() = label.ifEmpty { pkg }
 }
@@ -28,8 +29,10 @@ data class BackupEntry(
     var versionCode: Int = 0,
     var backupTime: Long = 0,
     val cpIds: MutableList<String> = mutableListOf(),
-    /** 每次备份实际存在的分区：cpId -> {apk,user,data} */
+    /** 每次备份实际存在的分区：cpId -> {apk,user,data,media} */
     val cpParts: MutableMap<String, MutableSet<String>> = mutableMapOf(),
+    /** 每次备份是否包含 SSAID：cpId -> true */
+    val cpSsaid: MutableMap<String, Boolean> = mutableMapOf(),
     /** 每次备份独立的自定义名称：cpId -> 备注 */
     val cpNotes: MutableMap<String, String> = mutableMapOf()
 ) {

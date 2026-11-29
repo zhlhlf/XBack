@@ -13,3 +13,5 @@ uix.xml
 *.apk
 app/build
 app/release
+
+dist

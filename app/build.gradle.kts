@@ -12,16 +12,39 @@ android {
         applicationId = "r2ixzp.toolkit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1124
-        versionName = "1.1.9"
+        versionCode = 1161
+        versionName = "1.2.24"
     }
 
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        create("projectDebug") {
+            storeFile = file("../debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("projectDebug")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("projectDebug")
+        }
+    }
+    packaging {
+        jniLibs {
+            // libbusybox.so / libzstd.so 需要作为真实文件解压到 nativeLibraryDir 才能执行
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

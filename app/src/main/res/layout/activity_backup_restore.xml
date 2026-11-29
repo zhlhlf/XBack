@@ -5,24 +5,48 @@
     android:orientation="vertical"
     android:padding="10dp">
 
+    <!-- 第一行：分区勾选，窄屏时可横向滑动，不再把「开始」挤出屏幕 -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <CheckBox style="@style/CompactCheck" android:id="@+id/opApk" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="apk" android:checked="true" />
+            <CheckBox style="@style/CompactCheck" android:id="@+id/opUser" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="user" android:checked="true" />
+            <CheckBox style="@style/CompactCheck" android:id="@+id/opData" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="data" android:checked="true" />
+            <CheckBox style="@style/CompactCheck" android:id="@+id/opMedia" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="media" android:checked="true" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- 第二行：强制恢复 + 开始，按钮固定可见 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <CheckBox android:id="@+id/opApk" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="apk" android:checked="true" />
-        <CheckBox android:id="@+id/opUser" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="user" android:checked="true" />
-        <CheckBox android:id="@+id/opData" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="data" android:checked="true" />
+        <CheckBox style="@style/CompactCheck" android:id="@+id/opForce" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="强制恢复(测试版)" android:checked="false" android:textSize="12sp"
+            android:visibility="gone" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/btnRun"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:text="开始" />
     </LinearLayout>
 

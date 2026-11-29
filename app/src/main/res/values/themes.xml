@@ -2,20 +2,43 @@
 <resources>
     <!-- 与原版一致的浅紫色调 -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
-        <item name="colorPrimary">#e8dfee</item>
-        <item name="colorPrimaryDark">#e8dfee</item>
+        <item name="colorPrimary">#F3EDFB</item>
+        <item name="colorPrimaryDark">#F3EDFB</item>
         <item name="colorAccent">#0061a3</item>
-        <item name="android:windowBackground">#f7eefd</item>
+        <item name="android:windowBackground">@drawable/bg_window</item>
         <item name="android:textColorPrimary">#1f182a</item>
         <item name="android:textColorSecondary">#4b4358</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="buttonStyle">@style/AppButton</item>
+        <item name="android:buttonStyle">@style/AppButton</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="alertDialogTheme">@style/AppAlertDialog</item>
+        <item name="popupMenuStyle">@style/AppPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/AppOverflowMenu</item>
+    </style>
+
+    <!-- 所有弹出菜单统一圆角，避免直角 -->
+    <style name="AppPopupMenu" parent="Widget.AppCompat.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/popup_bg</item>
+    </style>
+
+    <style name="AppOverflowMenu" parent="Widget.AppCompat.Light.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/popup_bg</item>
     </style>
 
     <style name="AppAlertDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:windowBackground">@drawable/dialog_bg</item>
         <item name="colorAccent">#0061a3</item>
+    </style>
+
+    <!-- 权限中心：无标题栏、纯黑背景 -->
+    <style name="PermissionCenterTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">#000000</item>
+        <item name="colorPrimaryDark">#000000</item>
+        <item name="colorAccent">#2C6BED</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
     </style>
 
     <!-- 原版圆角胶囊按钮：浅紫底 + 深蓝字 -->
@@ -50,5 +73,17 @@
     <style name="SecondaryText">
         <item name="android:textSize">12sp</item>
         <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <!-- 列表行内紧凑复选框：去掉默认 48dp 最小宽高，整体缩小 -->
+    <style name="CompactCheck">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingLeft">0dp</item>
+        <item name="android:paddingRight">0dp</item>
+        <item name="android:scaleX">0.8</item>
+        <item name="android:scaleY">0.8</item>
     </style>
 </resources>

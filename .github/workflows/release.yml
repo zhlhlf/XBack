@@ -1,0 +1,107 @@
+name: Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "versionName（留空则用 build.gradle.kts 里的值）"
+        required: false
+      version_code:
+        description: "versionCode（留空则用 build.gradle.kts 里的值）"
+        required: false
+      tag:
+        description: "Release tag（留空自动用 v<versionName>）"
+        required: false
+      prerelease:
+        description: "标记为预发布"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 安装 Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-34 build-tools;34.0.0 platform-tools"
+
+      - name: 配置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 覆盖版本号（可选）
+        if: inputs.version_name != '' || inputs.version_code != ''
+        env:
+          NEW_NAME: ${{ inputs.version_name }}
+          NEW_CODE: ${{ inputs.version_code }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+          p = pathlib.Path("app/build.gradle.kts")
+          s = p.read_text()
+          name = os.environ.get("NEW_NAME", "").strip()
+          code = os.environ.get("NEW_CODE", "").strip()
+          if name:
+              s = re.sub(r'versionName = "[^"]*"', f'versionName = "{name}"', s)
+          if code:
+              s = re.sub(r'versionCode = \d+', f'versionCode = {int(code)}', s)
+          p.write_text(s)
+          print("versionName =", re.search(r'versionName = "([^"]*)"', s).group(1))
+          print("versionCode =", re.search(r'versionCode = (\d+)', s).group(1))
+          PY
+
+      - name: 编译 release APK
+        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process assembleRelease
+
+      - name: 校验签名并整理产物
+        id: apk
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/34.0.0 2>/dev/null || ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | head -4
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          CODE=$(grep -oP 'versionCode = \K\d+' app/build.gradle.kts)
+          mkdir -p dist
+          OUT="dist/xiaomo-toolkit-${VER}-arm64.apk"
+          cp "$APK" "$OUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+          ls -l "$OUT"
+          sha256sum "$OUT"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaomo-toolkit-${{ steps.apk.outputs.version }}-arm64
+          path: dist/*.apk
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag != '' && inputs.tag || format('v{0}', steps.apk.outputs.version) }}
+          name: ${{ format('小莫备份工具 {0}（{1}）', steps.apk.outputs.version, steps.apk.outputs.code) }}
+          prerelease: ${{ inputs.prerelease }}
+          body: |
+            手动触发的 release 构建。
+
+            - 版本：`${{ steps.apk.outputs.version }}`（versionCode `${{ steps.apk.outputs.code }}`）
+            - ABI：仅 arm64-v8a
+            - 提交：${{ github.sha }}
+            - 构建：${{ github.run_id }} / #${{ github.run_number }}
+          files: ${{ steps.apk.outputs.file }}
+          fail_on_unmatched_files: true

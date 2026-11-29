@@ -54,7 +54,7 @@ class SplashActivity : AppCompatActivity() {
                 runOnUiThread { fail(getString(R.string.no_root_permission)) }
                 return@Thread
             }
-            var envOk = Env.isReady()
+            var envOk = Env.isReady(this)
             if (!envOk) {
                 runOnUiThread { tv.text = "初始化环境…" }
                 envOk = Env.install(this)

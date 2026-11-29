@@ -44,9 +44,10 @@ class AppSelectActivity : AppCompatActivity() {
         val backupTime: Long,
         val cpId: String,
         val installed: Boolean,
-        val icon: Drawable?,
+        var icon: Drawable?,
         val avail: BooleanArray,
-        val checked: BooleanArray
+        val checked: BooleanArray,
+        val hasSsaid: Boolean = false
     ) {
         val displayLabel: String get() = label.ifEmpty { pkg }
 
@@ -55,6 +56,7 @@ class AppSelectActivity : AppCompatActivity() {
             if (checked[0]) ops.add("apk")
             if (checked[1]) ops.add("user")
             if (checked[2]) ops.add("data")
+            if (checked[3]) ops.add("media")
             return ops.joinToString("; ")
         }
     }
@@ -67,9 +69,11 @@ class AppSelectActivity : AppCompatActivity() {
     private lateinit var selAdapter: SelAdapter
     private lateinit var headLine1: TextView
     private lateinit var headLine2: TextView
-    private val masters = arrayOfNulls<CheckBox>(4) // 0=all 1=apk 2=user 3=data
+    private lateinit var loadingBox: View
+    private val masters = arrayOfNulls<CheckBox>(5) // 0=all 1=apk 2=user 3=data 4=media
     private val outFmt = SimpleDateFormat("yy-MM-dd HH:mm:ss", Locale.US)
     private val cpIdFmt = SimpleDateFormat("yyyyMMddHHmmss", Locale.US)
+    private val defaultIcon: Drawable? by lazy { getDrawable(android.R.drawable.sym_def_app_icon) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,11 +85,13 @@ class AppSelectActivity : AppCompatActivity() {
 
         headLine1 = findViewById(R.id.headLine1)
         headLine2 = findViewById(R.id.headLine2)
+        loadingBox = findViewById(R.id.loadingBox)
         masters[0] = findViewById(R.id.mAll)
         masters[1] = findViewById(R.id.mApk)
         masters[2] = findViewById(R.id.mUser)
         masters[3] = findViewById(R.id.mData)
-        for (i in 0..3) masters[i]?.setOnClickListener { masterClick(i) }
+        masters[4] = findViewById(R.id.mMedia)
+        for (i in 0..4) masters[i]?.setOnClickListener { masterClick(i) }
 
         val rv = findViewById<RecyclerView>(R.id.list)
         selAdapter = SelAdapter()
@@ -114,7 +120,10 @@ class AppSelectActivity : AppCompatActivity() {
     }
 
     private fun loadRows() {
-        headLine1.text = getString(R.string.loading)
+        // 加载态：列表区中间转圈 + 下方文字，头部统计先留空
+        headLine1.text = ""
+        headLine2.text = ""
+        loadingBox.visibility = View.VISIBLE
         Thread {
             try {
                 val backups = try { BackupManager.listBackups() } catch (t: Throwable) {
@@ -127,17 +136,26 @@ class AppSelectActivity : AppCompatActivity() {
                 runOnUiThread {
                     selAdapter.notifyDataSetChanged()
                     refreshHead()
+                    loadingBox.visibility = View.GONE
                 }
+                // 列表已显示，再后台补齐缺失图标（管理页多为已卸载应用）
+                if (manage) backfillIcons()
             } catch (t: Throwable) {
                 Logger.log("loadRows", t)
-                runOnUiThread { headLine1.text = "加载失败：${t.message}" }
+                runOnUiThread {
+                    loadingBox.visibility = View.GONE
+                    headLine1.text = "加载失败：${t.message}"
+                }
             }
         }.start()
     }
 
-    /** 新建模式：已安装应用，三分区均可选且默认全选 */
+    /** 新建模式：已安装应用，四个分区均可选且默认全选 */
     private fun buildNew(backups: List<r2ixzp.toolkit.BackupEntry>): List<Row> {
         val (pkgs, sys, frozen) = BackupManager.listPackages(userId, Prefs.displaySystemApp)
+        val withSsaid = try { BackupManager.ssaidPackages(userId) } catch (t: Throwable) {
+            Logger.log("ssaidPackages", t); emptySet()
+        }
         val countMap = HashMap<String, Int>()
         for (b in backups) countMap[b.pkg] = b.cpIds.size
         val entries = pkgs.map { pkg ->
@@ -168,24 +186,24 @@ class AppSelectActivity : AppCompatActivity() {
                 cpId = "",
                 installed = true,
                 icon = e.icon,
-                avail = booleanArrayOf(true, true, true),
-                checked = booleanArrayOf(true, true, true)
+                avail = booleanArrayOf(true, true, true, true),
+                checked = booleanArrayOf(true, true, true, true),
+                hasSsaid = e.pkg in withSsaid
             )
         }
     }
 
     /** 管理模式：有备份的应用，每行代表最新一次备份，勾选状态对应该备份实际分区 */
     private fun buildManage(backups: List<r2ixzp.toolkit.BackupEntry>): List<Row> {
-        val defIcon = getDrawable(android.R.drawable.sym_def_app_icon)
         val list = backups.filter { it.cpIds.isNotEmpty() }.map { b ->
             val cp = b.latestCpId
             val parts = b.cpParts[cp] ?: emptySet()
             val pmIcon = BackupManager.icon(this, b.pkg)
+            // 图标只走“快路径”：已安装取 PackageManager 图标，否则取本地缓存；
+            // 从备份包提取图标需 root + 解压整个安装包，非常慢，
+            // 放到列表显示后由 backfillIcons() 后台补齐，避免阻塞列表加载
             val icon = pmIcon ?: BackupManager.loadIconCache(this, b.pkg)
-                ?: BackupManager.iconFromBackup(this, b.pkg, cp)?.also {
-                    BackupManager.saveIconCache(this, b.pkg, it)
-                } ?: defIcon
-            val avail = booleanArrayOf("apk" in parts, "user" in parts, "data" in parts)
+            val avail = booleanArrayOf("apk" in parts, "user" in parts, "data" in parts, "media" in parts)
             Row(
                 pkg = b.pkg,
                 label = b.name,
@@ -197,31 +215,66 @@ class AppSelectActivity : AppCompatActivity() {
                 installed = pmIcon != null,
                 icon = icon,
                 avail = avail,
-                checked = avail.copyOf()
+                checked = avail.copyOf(),
+                hasSsaid = b.cpSsaid[cp] == true
             )
         }
         return list.sortedBy { it.displayLabel.lowercase() }
             .let { if (Prefs.reverseOrder) it.reversed() else it }
     }
 
+    /** 后台补齐管理页缺失的图标（多为已卸载应用），完成一个即刷新对应行，不阻塞列表加载 */
+    private fun backfillIcons() {
+        val pending = rows.filter { it.icon == null }
+        for (r in pending) {
+            if (isFinishing || isDestroyed) return
+            try {
+                val icon = BackupManager.loadIconCache(this, r.pkg)
+                    ?: BackupManager.iconFromBackup(this, r.pkg, r.cpId)?.also {
+                        BackupManager.saveIconCache(this, r.pkg, it)
+                    } ?: continue
+                r.icon = icon
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val pos = shown.indexOfFirst { it === r }
+                    if (pos >= 0) selAdapter.notifyItemChanged(pos)
+                }
+            } catch (t: Throwable) {
+                Logger.log("backfillIcon:${r.pkg}", t)
+            }
+        }
+    }
+
     // ---------------- 头部 / 主控复选框 ----------------
 
     private fun refreshHead() {
-        val c = intArrayOf(0, 0, 0)
-        for (r in rows) for (j in 0..2) if (r.checked[j]) c[j]++
-        headLine1.text = if (manage) "${rows.size}个应用有备份" else "${rows.size}个应用"
-        headLine2.text = "已选择: apk:${c[0]} user:${c[1]} data:${c[2]}"
+        val c = intArrayOf(0, 0, 0, 0)
+        for (r in rows) for (j in 0..3) if (r.checked[j]) c[j]++
+        val ssaidCount = rows.count { it.hasSsaid }
+        headLine1.text = if (manage) "${rows.size}个应用有备份 · SSAID:$ssaidCount"
+        else "${rows.size}个应用 · SSAID:$ssaidCount"
+        headLine2.text = "已选择: apk:${c[0]} user:${c[1]} data:${c[2]} media:${c[3]}"
         // 主控状态：某列所有可用行都已勾则勾（用 OnClick 监听，setChecked 不会递归）
-        for (j in 0..2) {
-            masters[j + 1]?.isChecked = rows.isNotEmpty() && rows.all { !it.avail[j] || it.checked[j] }
+        // 整列没有任何可用行时（例如这批备份都没有 media），主控置为未勾并禁用，避免出现「全勾但 media:0」
+        val availCols = (0..3).filter { j -> rows.any { it.avail[j] } }
+        for (j in 0..3) {
+            val any = j in availCols
+            val m = masters[j + 1] ?: continue
+            m.isChecked = any && rows.all { !it.avail[j] || it.checked[j] }
+            m.isEnabled = any
+            m.alpha = if (any) 1f else 0.35f
         }
-        masters[0]?.isChecked = rows.isNotEmpty() && (1..3).all { masters[it]?.isChecked == true }
+        masters[0]?.apply {
+            isChecked = availCols.isNotEmpty() && availCols.all { masters[it + 1]?.isChecked == true }
+            isEnabled = availCols.isNotEmpty()
+            alpha = if (availCols.isNotEmpty()) 1f else 0.35f
+        }
     }
 
     private fun masterClick(i: Int) {
         val target = masters[i]?.isChecked ?: return
         if (i == 0) {
-            for (r in rows) for (j in 0..2) if (r.avail[j]) r.checked[j] = target
+            for (r in rows) for (j in 0..3) if (r.avail[j]) r.checked[j] = target
         } else {
             val j = i - 1
             for (r in rows) if (r.avail[j]) r.checked[j] = target
@@ -233,7 +286,7 @@ class AppSelectActivity : AppCompatActivity() {
     // ---------------- 底部操作 ----------------
 
     private fun selectedRows(): List<Row> = rows.filter {
-        it.checked[0] || it.checked[1] || it.checked[2]
+        it.checked[0] || it.checked[1] || it.checked[2] || it.checked[3]
     }
 
     private fun launchOps(isRestore: Boolean) {
@@ -266,6 +319,7 @@ class AppSelectActivity : AppCompatActivity() {
                         if (r.checked[0]) parts.add("apk")
                         if (r.checked[1]) parts.add("user")
                         if (r.checked[2]) parts.add("data")
+                        if (r.checked[3]) parts.add("media")
                         try {
                             BackupManager.deleteBackupParts(r.pkg, r.cpId, parts)
                         } catch (t: Throwable) {
@@ -328,12 +382,14 @@ class AppSelectActivity : AppCompatActivity() {
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val icon: ImageView = v.findViewById(R.id.icon)
             val name: TextView = v.findViewById(R.id.name)
+            val tagSsaid: TextView = v.findViewById(R.id.tagSsaid)
             val info: TextView = v.findViewById(R.id.info)
             val time: TextView = v.findViewById(R.id.time)
             val boxes: Array<CheckBox> = arrayOf(
                 v.findViewById(R.id.cApk),
                 v.findViewById(R.id.cUser),
-                v.findViewById(R.id.cData)
+                v.findViewById(R.id.cData),
+                v.findViewById(R.id.cMedia)
             )
         }
 
@@ -369,8 +425,9 @@ class AppSelectActivity : AppCompatActivity() {
             } else {
                 h.time.visibility = View.GONE
             }
-            h.icon.setImageDrawable(r.icon)
-            for (j in 0..2) {
+            h.icon.setImageDrawable(r.icon ?: defaultIcon)
+            h.tagSsaid.visibility = if (r.hasSsaid) View.VISIBLE else View.GONE
+            for (j in 0..3) {
                 val box = h.boxes[j]
                 box.setOnCheckedChangeListener(null)
                 box.isEnabled = r.avail[j]
